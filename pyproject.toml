@@ -7,11 +7,19 @@ authors = [
     { name = "Adam Raizen", email = "araizen@gmail.com" }
 ]
 requires-python = ">=3.10"
-dependencies = []
+dependencies = [
+    "cosmic-ray",
+    "exit-codes",
+    "mypy",
+    "parso",
+]
 
 [build-system]
 requires = ["uv_build>=0.11.7,<0.12.0"]
 build-backend = "uv_build"
+
+[project.scripts]
+cr-filter = "cr_additions._cli:main"
 
 [dependency-groups]
 dev = [
@@ -29,7 +37,7 @@ dev = [
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = ["ARG", "EM", "D203", "D212", "TRY", "COM812", "TC001"]
-per-file-ignores = { "tests/*.py" = ["D100", "D104", "S101"] }
+per-file-ignores = { "tests/*.py" = ["D100", "D104", "S101"], "tests/**/*.py" = ["D100", "D104", "S101"] }
 
 [tool.ruff.lint.isort]
 known-first-party = ["cr_additions"]
@@ -46,6 +54,10 @@ warn_unused_configs = true
 show_error_codes = true
 pretty = true
 files = ["src/cr_additions", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["cosmic_ray.*"]
+ignore_missing_imports = true
 
 [tool.coverage.run]
 source = ["cr_additions"]
