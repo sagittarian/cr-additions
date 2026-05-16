@@ -71,6 +71,11 @@ warn_return_any = false
 source = ["cr_additions"]
 omit = [
     "tests/*",
+    # _mypy.py is omitted because its code is only meaningfully
+    # exercised by running real calls to mypy (which is slow, and
+    # skipped in the default test run).  Full coverage can be tested by
+    # running the test suite with with `--real-mypy`.
+    "*/cr_additions/utils/mypy.py",
 ]
 
 [tool.pytest.ini_options]
