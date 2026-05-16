@@ -1,9 +1,12 @@
 """Shared fixtures for filter tests."""
 
+import itertools
 from collections.abc import Iterable
 
 import pytest
 from cosmic_ray.work_item import MutationSpec, WorkItem, WorkResult
+
+_job_id_counter = itertools.count()
 
 
 class FakeWorkDB:
@@ -44,7 +47,7 @@ def make_mutation(
 
 def make_item(*mutations: MutationSpec) -> WorkItem:
     """Build a WorkItem containing the given mutations."""
-    job_id = str(id(mutations))
+    job_id = str(next(_job_id_counter))
     if len(mutations) == 1:
         return WorkItem.single(job_id, mutations[0])
     return WorkItem(job_id=job_id, mutations=list(mutations))
