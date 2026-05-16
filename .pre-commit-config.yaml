@@ -1,0 +1,58 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --fix
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: mypy
+        name: mypy
+        entry: uv run mypy
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: xenon-complexity-app
+        name: xenon complexity check (app)
+        entry: uv run xenon --max-absolute B --max-modules B --max-average A src/cr_additions
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: xenon-complexity-tests
+        name: xenon complexity check (tests)
+        entry: uv run xenon --max-absolute B --max-modules B --max-average A --no-assert tests
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: bandit
+        name: bandit medium/high severity check
+        entry: uv run bandit -r src/cr_additions -ll
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: uv-lock-check
+        name: uv lock --check
+        entry: uv lock --check
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: pytest
+        name: pytest coverage
+        entry: uv run pytest --cov --cov-config=pyproject.toml --cov-fail-under=97
+        language: system
+        pass_filenames: false
+        always_run: true

@@ -1,0 +1,8 @@
+*~
+__pycache__
+.mypy_cache
+.ruff_cache
+.ropeproject
+.venv
+.pytest_cache
+.coverage
