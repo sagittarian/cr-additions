@@ -1,10 +1,10 @@
-"""Shared fixtures for filter tests."""
+"""Shared fixtures and helpers for filter tests."""
 
 import itertools
 from collections.abc import Iterable
 
 import pytest
-from cosmic_ray.work_item import MutationSpec, WorkItem, WorkResult
+from cosmic_ray.work_item import MutationSpec, WorkerOutcome, WorkItem, WorkResult
 
 _job_id_counter = itertools.count()
 
@@ -57,3 +57,13 @@ def make_item(*mutations: MutationSpec) -> WorkItem:
 def fake_work_db() -> type[FakeWorkDB]:
     """Return the FakeWorkDB class for use in tests."""
     return FakeWorkDB
+
+
+def assert_skipped(db: FakeWorkDB) -> None:
+    """Assert that the single item in db was marked as skipped."""
+    assert next(iter(db.results.values())).worker_outcome == WorkerOutcome.SKIPPED
+
+
+def assert_not_skipped(db: FakeWorkDB) -> None:
+    """Assert that no items in db were marked as skipped."""
+    assert len(db.results) == 0

@@ -3,23 +3,18 @@
 import re
 
 import pytest
-from cosmic_ray.work_item import WorkerOutcome
 
 from cr_additions.filters.definition_regex import (
     filter_definition_regex,
     is_definition_name_match,
 )
-from tests.filters.conftest import FakeWorkDB, make_item, make_mutation
-
-
-def assert_skipped(db: FakeWorkDB) -> None:
-    """Assert that the single item in db was marked as skipped."""
-    assert next(iter(db.results.values())).worker_outcome == WorkerOutcome.SKIPPED
-
-
-def assert_not_skipped(db: FakeWorkDB) -> None:
-    """Assert that no items in db were marked as skipped."""
-    assert len(db.results) == 0
+from tests.filters.conftest import (
+    FakeWorkDB,
+    assert_not_skipped,
+    assert_skipped,
+    make_item,
+    make_mutation,
+)
 
 
 class TestIsDefinitionNameMatch:

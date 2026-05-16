@@ -56,8 +56,16 @@ pretty = true
 files = ["src/cr_additions", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["cosmic_ray.*"]
+module = ["cosmic_ray.*", "parso.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# parso ships no type stubs, so calls into it produce no-untyped-call /
+# no-any-return in our wrapper; relax those checks here rather than
+# scattering type: ignore comments.
+module = ["cr_additions.utils.parso"]
+disallow_untyped_calls = false
+warn_return_any = false
 
 [tool.coverage.run]
 source = ["cr_additions"]
