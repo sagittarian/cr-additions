@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.10"
 dependencies = [
+    "click",
     "cosmic-ray",
     "exit-codes",
     "mypy",
@@ -19,7 +20,8 @@ requires = ["uv_build>=0.11.7,<0.12.0"]
 build-backend = "uv_build"
 
 [project.scripts]
-cr-filter = "cr_additions._cli:main"
+cr-add = "cr_additions._cli:app"
+cr-add-filter = "cr_additions._cli:filter_"
 
 [dependency-groups]
 dev = [
@@ -56,7 +58,7 @@ pretty = true
 files = ["src/cr_additions", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["cosmic_ray.*", "parso.*"]
+module = ["cosmic_ray.*", "parso.*", "exit_codes.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
