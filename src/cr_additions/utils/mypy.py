@@ -42,6 +42,9 @@ log = logging.getLogger(__name__)
 _SEMANTIC_NODE_ATTRIBUTES: frozenset[str] = frozenset({"info", "node"})
 """Attribute names that are semantic cross-references, not syntax children."""
 
+_build_types_cache: dict[Path, dict[Expression, Type]] = {}
+"""Side cache populated by ``mypy_build`` so ``mypy_types`` reuses the same build."""
+
 
 @cache
 def mypy_build(module_path: Path) -> MypyFile | None:
@@ -51,15 +54,25 @@ def mypy_build(module_path: Path) -> MypyFile | None:
     Uses a fresh (non-incremental) build so the in-memory AST always
     reflects the current source. Returns ``None`` on build failure so
     callers can degrade gracefully rather than raising.
+
+    Also populates ``_build_types_cache[module_path]`` with the expression-type
+    map from the same build, enabling ``mypy_types`` to return narrowed types
+    without a second mypy invocation.
     """
     options = Options()
     options.incremental = False
     options.preserve_asts = True
+    # Required for result.types to be populated with per-expression types
+    # (including control-flow narrowed types); without this the dict is empty.
+    options.export_types = True
     try:
         result = build([BuildSource(str(module_path), None, None)], options)
     except Exception:  # noqa: BLE001 — mypy's internal API raises undocumented exception types
         log.warning("mypy build failed for %s", module_path)
+        _build_types_cache[module_path] = {}
         return None
+
+    _build_types_cache[module_path] = result.types
 
     resolved = module_path.resolve()
     return next(
@@ -72,9 +85,79 @@ def mypy_build(module_path: Path) -> MypyFile | None:
     )
 
 
+def mypy_types(module_path: Path) -> dict[Expression, Type]:
+    """
+    Return the expression-type map for ``module_path`` from the mypy build.
+
+    Reuses the cached build result from ``_mypy_build`` when available, so no
+    second mypy invocation is needed.  Returns an empty dict when the build
+    has not yet run for this path; calling ``_mypy_build`` first guarantees the
+    cache is warm.
+
+    The returned map includes control-flow narrowed types (e.g. ``str`` after
+    narrowing from ``str | None`` via a ``None`` guard), which is what
+    distinguishes this from reading the declared type via ``expr.node.type``.
+    """
+    if module_path not in _build_types_cache:
+        mypy_build(module_path)
+    return _build_types_cache.get(module_path, {})
+
+
+@cache
+def str_left_operand_positions(module_path: Path) -> frozenset[tuple[int, int]]:
+    """
+    Return ``(line, col)`` positions of str-typed left operands in ``module_path``.
+
+    Uses mypy's full type-checking pipeline to determine which operands in
+    comparison expressions are definitively typed as ``str``.  Returns an empty
+    frozenset when the mypy build fails so callers degrade gracefully.
+
+    Only left-positioned operands (all but the last in a comparison chain) are
+    included; callers that need the rightmost operand can query it directly.
+    """
+    mypy_file = mypy_build(module_path)
+    if mypy_file is None:
+        return frozenset()
+    types = mypy_types(module_path)
+    positions: set[tuple[int, int]] = set()
+    for fact in MypyComparisonSource(mypy_file, types=types).comparisons():
+        operands = fact.operands
+        for operand in operands[:-1]:
+            if operand.is_str_operand:
+                positions.add((operand.line, operand.column))
+    return frozenset(positions)
+
+
 # ---------------------------------------------------------------------------
 # Type-checking predicates — inspect mypy types and AST nodes.
 # ---------------------------------------------------------------------------
+
+
+def _is_str_type(typ: Type) -> bool:
+    """Return whether ``typ`` is a definitive ``builtins.str`` or string ``Literal``."""
+    proper = get_proper_type(typ)
+    match proper:
+        case Instance():
+            return proper.type.fullname == "builtins.str"
+        case LiteralType():
+            return isinstance(proper.value, str)
+        case _:
+            return False
+
+
+def _is_str_expr(expr: Expression) -> bool:
+    """
+    Return whether ``expr``'s declared type is definitively ``str``.
+
+    Covers ``NameExpr`` (variable/parameter) and ``MemberExpr`` (attribute) when
+    mypy has resolved the node to a ``Var`` with an explicit type annotation.
+    Returns ``False`` for any other expression form.
+    """
+    match expr:
+        case NameExpr() | MemberExpr():
+            if isinstance(expr.node, Var) and expr.node.type is not None:
+                return _is_str_type(expr.node.type)
+    return False
 
 
 def _enum_instance_type_name(typ: Type) -> str | None:
@@ -175,9 +258,25 @@ def _walk_mypy_syntax_tree(root: Node) -> list[Node]:
 class _MypyEnumOperand:
     """Wraps a mypy Expression to expose whether its type is an Enum."""
 
-    def __init__(self, expr: Expression) -> None:
-        """Wrap ``expr``."""
+    def __init__(
+        self,
+        expr: Expression,
+        types: dict[Expression, Type] | None = None,
+    ) -> None:
+        """Wrap ``expr``, optionally with a narrowed-type map from the build."""
         self._expr = expr
+
+        self._types: dict[Expression, Type] = types if types is not None else {}
+
+    @property
+    def line(self) -> int:
+        """Line number (1-based) of this operand in the source."""
+        return self._expr.line
+
+    @property
+    def column(self) -> int:
+        """Column number (0-based) of this operand in the source."""
+        return self._expr.column
 
     @property
     def is_enum_operand(self) -> bool:
@@ -189,17 +288,39 @@ class _MypyEnumOperand:
         """Return the fully qualified Enum type name for ``expr``, if any."""
         return _enum_expr_type_name(self._expr)
 
+    @property
+    def is_str_operand(self) -> bool:
+        """
+        Return True if ``expr``'s static type is definitively ``str``.
+
+        Checks the narrowed type from the build's type map first (captures
+        control-flow narrowing such as ``str | None`` → ``str`` after a None
+        guard), then falls back to the declared type via ``expr.node.type``.
+        """
+        narrowed = self._types.get(self._expr)
+        if narrowed is not None:
+            return _is_str_type(narrowed)
+        return _is_str_expr(self._expr)
+
 
 class _MypyComparisonFact:
     """Wraps a validated mypy ComparisonExpr with its confirmed end position."""
 
-    def __init__(self, node: ComparisonExpr, end_line: int, end_column: int) -> None:
-        """Store ``node`` and its validated end position."""
+    def __init__(
+        self,
+        node: ComparisonExpr,
+        end_line: int,
+        end_column: int,
+        types: dict[Expression, Type] | None = None,
+    ) -> None:
+        """Store ``node``, its validated end position, and an optional type map."""
         self._node = node
 
         self._end_line = end_line
 
         self._end_column = end_column
+
+        self._types: dict[Expression, Type] = types if types is not None else {}
 
     @property
     def line(self) -> int:
@@ -224,7 +345,7 @@ class _MypyComparisonFact:
     @property
     def operands(self) -> Sequence[_MypyEnumOperand]:
         """Operand expressions of the comparison as _MypyEnumOperand instances."""
-        return [_MypyEnumOperand(op) for op in self._node.operands]
+        return [_MypyEnumOperand(op, self._types) for op in self._node.operands]
 
 
 class MypyComparisonSource:
@@ -234,9 +355,21 @@ class MypyComparisonSource:
     Satisfies the _ComparisonSource protocol defined in enum_comparison.py.
     """
 
-    def __init__(self, root: Node) -> None:
-        """Wrap ``root`` (typically a MypyFile) as the tree to walk."""
+    def __init__(
+        self,
+        root: Node,
+        types: dict[Expression, Type] | None = None,
+    ) -> None:
+        """
+        Wrap ``root`` (typically a MypyFile) as the tree to walk.
+
+        Pass ``types`` (from ``mypy_types`` or ``BuildResult.types``) to enable
+        narrowed-type lookups in operand classification.  When omitted, operands
+        fall back to declared-type analysis only.
+        """
         self._root = root
+
+        self._types: dict[Expression, Type] = types if types is not None else {}
 
     def comparisons(self) -> Iterable[_MypyComparisonFact]:
         """Yield one _MypyComparisonFact per valid ComparisonExpr in the AST."""
@@ -252,4 +385,6 @@ class MypyComparisonSource:
                 end_line is None or end_line == -1 or end_col is None
             ):  # pragma: no cover
                 continue
-            yield _MypyComparisonFact(node, end_line=end_line, end_column=end_col)
+            yield _MypyComparisonFact(
+                node, end_line=end_line, end_column=end_col, types=self._types
+            )

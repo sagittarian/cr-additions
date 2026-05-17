@@ -22,6 +22,9 @@ class ParsoNode(Protocol):
     children: "list[ParsoNode]"
     """Child nodes (empty for leaves)."""
 
+    start_pos: tuple[int, int]
+    """1-based ``(line, column)`` start position of this node in the source."""
+
     def get_leaf_for_position(self, position: tuple[int, int]) -> "ParsoNode | None":
         """Return the leaf at the given 1-based (line, column) position."""
         ...
