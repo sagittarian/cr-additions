@@ -23,6 +23,9 @@ build-backend = "uv_build"
 cr-add = "cr_additions._cli:app"
 cr-add-filter = "cr_additions._cli:filter_"
 
+[project.entry-points."cosmic_ray.operator_providers"]
+cr-additions = "cr_additions.operators.provider:OperatorProvider"
+
 [dependency-groups]
 dev = [
     "bandit>=1.8.6",
