@@ -2,6 +2,7 @@
 
 import pytest
 
+from cr_additions.operators.drop_assignment import DropAssignment
 from cr_additions.operators.provider import OperatorProvider
 
 
@@ -11,9 +12,22 @@ def provider() -> OperatorProvider:
     return OperatorProvider()
 
 
-class TestEmptyProvider:
-    """The provider before any operators are registered."""
+class TestOperatorProvider:
+    """Behaviour of the operator registry and provider lookup."""
 
-    def test_iterates_to_nothing(self, provider: OperatorProvider) -> None:
-        """An empty provider yields no operator names."""
-        assert list(provider) == []
+    def test_drop_assignment_is_registered(self, provider: OperatorProvider) -> None:
+        """DropAssignment appears in the set of registered operator names."""
+        assert "DropAssignment" in list(provider)
+
+    def test_get_item_returns_drop_assignment_class(
+        self, provider: OperatorProvider
+    ) -> None:
+        """Looking up DropAssignment by name returns the correct class."""
+        assert provider["DropAssignment"] is DropAssignment
+
+    def test_get_item_unknown_raises_key_error(
+        self, provider: OperatorProvider
+    ) -> None:
+        """Looking up an unregistered name raises KeyError."""
+        with pytest.raises(KeyError):
+            provider["DoesNotExist"]

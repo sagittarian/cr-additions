@@ -2,8 +2,12 @@
 
 from collections.abc import Iterator
 
-_OPERATORS: dict[str, type] = {}
-"""Registry mapping operator name to class, populated as operators are added."""
+from cr_additions.operators.drop_assignment import DropAssignment
+
+_OPERATORS: dict[str, type] = {
+    "DropAssignment": DropAssignment,
+}
+"""Registry mapping operator name to class."""
 
 
 class OperatorProvider:
