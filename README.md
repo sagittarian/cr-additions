@@ -2,7 +2,12 @@
 
 Additional filters and operators for the Cosmic Ray mutation testing framework.
 
-## Opting out of mutation filtering: `# pragma: mutate`
+## Opting out of mutation filtering
+
+Any mutation can be opted out of FILTERS-registered filters using one of two
+approaches:
+
+### Python comment opt-out: `# pragma: mutate`
 
 Any source line that ends with a Python comment containing `pragma: mutate`
 is kept by every FILTERS-registered filter:
@@ -25,5 +30,24 @@ msg = "# pragma: mutate"   # this line is NOT opted out
 msg = "skipped"  # pragma: mutate  # this line IS opted out
 ```
 
-`line-ranges` and `definition-regex` are explicit user-selected scopes and
-are not affected by this pragma.
+### Spor anchor opt-out: `{"mutate": true}`
+
+Mutations whose byte range is fully covered by a spor anchor with
+`metadata: {"mutate": true}` are also kept by all FILTERS-registered
+filters:
+
+```python
+# .spor anchor:
+# {"anchor": {"file_path": "example.py", "metadata": {"mutate": true},
+#             "context": {"offset": 42, "topic": "x = 1"}}}
+```
+
+This approach allows marking code regions for opt-out using external
+spor annotations rather than inline comments, useful for large blocks
+or when comments are not practical.
+
+### Scope
+
+Both opt-out approaches apply uniformly across `_apply_mutation_filter`-based
+filters. They do not affect `line-ranges` and `definition-regex`, which are
+explicit user-selected scopes.
