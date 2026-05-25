@@ -2,8 +2,10 @@
 
 from pathlib import Path
 
+from cosmic_ray.work_item import MutationSpec
+
 from cr_additions.utils.parso import ParsoNode, parse_module
-from cr_additions.utils.work_db import WorkDBLike, skip_item
+from cr_additions.utils.work_db import WorkDBLike, apply_mutation_filter
 
 _BITOR_OPERATOR_PREFIX = "core/BinaryOperatorReplacement_BitOr"
 """Operator name prefix identifying BitOr mutation operators."""
@@ -57,10 +59,13 @@ def is_in_type_annotation(module_path: Path, line: int, column: int) -> bool:
 
 def filter_type_annotation_bitor(work_db: WorkDBLike) -> None:
     """Skip BitOr mutations that only affect type annotations."""
-    for item in work_db.work_items:
-        if all(
-            is_bitor_operator(mutation.operator_name)
-            and is_in_type_annotation(Path(mutation.module_path), *mutation.start_pos)
-            for mutation in item.mutations
-        ):
-            skip_item(work_db, item, "Filtered by type-annotation BitOr filter")
+
+    def _predicate(mutation: MutationSpec) -> bool:
+        """Return True when the mutation is a BitOr inside a type annotation."""
+        return is_bitor_operator(mutation.operator_name) and is_in_type_annotation(
+            Path(mutation.module_path), *mutation.start_pos
+        )
+
+    apply_mutation_filter(
+        work_db, _predicate, "Filtered by type-annotation BitOr filter"
+    )

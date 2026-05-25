@@ -3,11 +3,13 @@
 import ast
 from pathlib import Path
 
+from cosmic_ray.work_item import MutationSpec
+
 from cr_additions.utils.mypy import (
     str_left_operand_positions,
 )
 from cr_additions.utils.parso import ParsoNode, parse_module
-from cr_additions.utils.work_db import WorkDBLike, skip_item
+from cr_additions.utils.work_db import WorkDBLike, apply_mutation_filter
 
 _EMPTY_STRING_RIGHT_SIDE_OPERATORS: frozenset[str] = frozenset(
     {
@@ -121,15 +123,16 @@ def filter_literal_comparison(work_db: WorkDBLike) -> None:
     no string sorts before the empty string. Other objects can define equality
     and ordering differently, so untyped operands are kept.
     """
-    for item in work_db.work_items:
-        if all(
-            is_literal_comparison_operator(mutation.operator_name)
-            and is_literal_comparison(
-                Path(mutation.module_path),
-                mutation.start_pos[0],
-                mutation.start_pos[1],
-                mutation.operator_name,
-            )
-            for mutation in item.mutations
-        ):
-            skip_item(work_db, item, "Filtered by literal comparison filter")
+
+    def _predicate(mutation: MutationSpec) -> bool:
+        """Return True when the mutation is an equivalent literal comparison."""
+        return is_literal_comparison_operator(
+            mutation.operator_name
+        ) and is_literal_comparison(
+            Path(mutation.module_path),
+            mutation.start_pos[0],
+            mutation.start_pos[1],
+            mutation.operator_name,
+        )
+
+    apply_mutation_filter(work_db, _predicate, "Filtered by literal comparison filter")

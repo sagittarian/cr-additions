@@ -8,7 +8,9 @@ from functools import cache
 from pathlib import Path
 from typing import TypeGuard
 
-from cr_additions.utils.work_db import WorkDBLike, skip_item
+from cosmic_ray.work_item import MutationSpec
+
+from cr_additions.utils.work_db import WorkDBLike, apply_mutation_filter
 
 log = logging.getLogger(__name__)
 
@@ -275,13 +277,13 @@ def is_mutation_anchored(
 
 def filter_spor(work_db: WorkDBLike) -> None:
     """Skip mutations covered by a spor anchor with ``{"mutate": false}``."""
-    for item in work_db.work_items:
-        if all(
-            is_mutation_anchored(
-                Path(mutation.module_path),
-                mutation.start_pos,
-                mutation.end_pos,
-            )
-            for mutation in item.mutations
-        ):
-            skip_item(work_db, item, "Filtered by spor")
+
+    def _predicate(mutation: MutationSpec) -> bool:
+        """Return True when the mutation falls inside a no-mutate spor anchor."""
+        return is_mutation_anchored(
+            Path(mutation.module_path),
+            mutation.start_pos,
+            mutation.end_pos,
+        )
+
+    apply_mutation_filter(work_db, _predicate, "Filtered by spor")

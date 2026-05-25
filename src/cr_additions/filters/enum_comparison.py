@@ -5,8 +5,10 @@ from functools import cache
 from pathlib import Path
 from typing import Protocol, TypeAlias
 
+from cosmic_ray.work_item import MutationSpec
+
 from cr_additions.utils.mypy import MypyComparisonSource, mypy_build
-from cr_additions.utils.work_db import WorkDBLike, skip_item
+from cr_additions.utils.work_db import WorkDBLike, apply_mutation_filter
 
 _ENUM_COMPARISON_OPERATORS: frozenset[str] = frozenset(
     {
@@ -135,10 +137,11 @@ def is_enum_comparison(module_path: Path, line: int, column: int) -> bool:
 
 def filter_enum_comparison(work_db: WorkDBLike) -> None:
     """Skip ``==``↔``is`` and ``!=``↔``is not`` mutations on Enum operands."""
-    for item in work_db.work_items:
-        if all(
-            is_enum_comparison_operator(mutation.operator_name)
-            and is_enum_comparison(Path(mutation.module_path), *mutation.start_pos)
-            for mutation in item.mutations
-        ):
-            skip_item(work_db, item, "Filtered by enum comparison filter")
+
+    def _predicate(mutation: MutationSpec) -> bool:
+        """Return True when the mutation swaps ``==``/``is`` on an Enum comparison."""
+        return is_enum_comparison_operator(
+            mutation.operator_name
+        ) and is_enum_comparison(Path(mutation.module_path), *mutation.start_pos)
+
+    apply_mutation_filter(work_db, _predicate, "Filtered by enum comparison filter")
