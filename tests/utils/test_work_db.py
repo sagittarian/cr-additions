@@ -1,6 +1,7 @@
 """Tests for cr_additions.utils.work_db."""
 
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 from cosmic_ray.work_item import MutationSpec, WorkerOutcome, WorkItem
@@ -44,7 +45,7 @@ class TestPragmaMutate:
     """Tests for # pragma: mutate opt-out in apply_mutation_filter."""
 
     def test_single_mutation_with_pragma_is_not_skipped(self, tmp_path: Path) -> None:
-        """A mutation whose start line has # pragma: mutate is kept."""
+        """A mutation whose start line has # pragma: mutate is not skipped."""
         src = tmp_path / "m.py"
         src.write_text("x = 1  # pragma: mutate\n")
         item = make_item(make_mutation(str(src), 1))
@@ -292,3 +293,88 @@ class TestApplyPositionFilterWithoutPragma:
         )
 
         assert db.results[item.job_id].worker_outcome == WorkerOutcome.SKIPPED
+
+
+class TestMutateTrueAnchorOptOut:
+    """Tests for spor mutate=true anchor opt-out in apply_mutation_filter."""
+
+    def test_mutation_covered_by_mutate_true_anchor_is_kept(
+        self, tmp_path: Path, mocker: MagicMock
+    ) -> None:
+        """A mutation fully covered by a mutate=true anchor is not skipped."""
+        src = tmp_path / "m.py"
+        src.write_text("x = 1\n")
+        item = make_item(make_mutation(str(src), 1, start_col=0))
+        db = FakeWorkDB([item])
+
+        mocker.patch(
+            "cr_additions.utils.work_db.is_mutation_in_mutate_true_anchor",
+            return_value=True,
+        )
+
+        apply_mutation_filter(db, lambda _m: True, "skipped")
+
+        assert item.job_id not in db.results
+
+    def test_mutate_false_anchor_does_not_trigger_shared_opt_out(
+        self, tmp_path: Path, mocker: MagicMock
+    ) -> None:
+        """A matching mutation without mutate=true coverage is skipped."""
+        src = tmp_path / "m.py"
+        src.write_text("x = 1\n")
+        item = make_item(make_mutation(str(src), 1))
+        db = FakeWorkDB([item])
+
+        mocker.patch(
+            "cr_additions.utils.work_db.is_mutation_in_mutate_true_anchor",
+            return_value=False,
+        )
+
+        apply_mutation_filter(db, lambda _m: True, "skipped")
+
+        assert db.results[item.job_id].worker_outcome == WorkerOutcome.SKIPPED
+
+    def test_multi_mutation_item_kept_when_only_one_has_mutate_true_anchor(
+        self, tmp_path: Path, mocker: MagicMock
+    ) -> None:
+        """Keep item when only some mutations are covered by mutate=true anchor."""
+        src = tmp_path / "m.py"
+        src.write_text("x = 1\ny = 2\n")
+        item = make_item(
+            make_mutation(str(src), 1),
+            make_mutation(str(src), 2),
+        )
+        db = FakeWorkDB([item])
+
+        def mock_anchor(
+            _module_path: Path, start_pos: tuple[int, int], _end_pos: tuple[int, int]
+        ) -> bool:
+            """Return True only for the first mutation."""
+            return start_pos[0] == 1
+
+        mocker.patch(
+            "cr_additions.utils.work_db.is_mutation_in_mutate_true_anchor",
+            side_effect=mock_anchor,
+        )
+
+        apply_mutation_filter(db, lambda _m: True, "skipped")
+
+        assert item.job_id not in db.results
+
+    def test_non_matching_mutation_does_not_check_mutate_true_anchor(
+        self, tmp_path: Path, mocker: MagicMock
+    ) -> None:
+        """Do not query spor anchors after the filter predicate keeps a mutation."""
+        src = tmp_path / "m.py"
+        src.write_text("x = 1\n")
+        item = make_item(make_mutation(str(src), 1))
+        db = FakeWorkDB([item])
+
+        mock_anchor = mocker.patch(
+            "cr_additions.utils.work_db.is_mutation_in_mutate_true_anchor",
+        )
+
+        apply_mutation_filter(db, lambda _m: False, "skipped")
+
+        assert item.job_id not in db.results
+        mock_anchor.assert_not_called()

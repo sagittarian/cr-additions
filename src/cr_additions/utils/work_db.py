@@ -9,6 +9,8 @@ from typing import Protocol
 
 from cosmic_ray.work_item import MutationSpec, WorkerOutcome, WorkItem, WorkResult
 
+from cr_additions.utils.spor import is_mutation_in_mutate_true_anchor
+
 _PRAGMA_TEXT = "pragma: mutate"
 """Substring that marks a line as opted out of being filtered."""
 
@@ -55,6 +57,17 @@ def _has_pragma(mutation: MutationSpec) -> bool:
     return mutation.start_pos[0] in _pragma_lines(Path(mutation.module_path))
 
 
+def _has_mutate_true_anchor(mutation: MutationSpec) -> bool:
+    """
+    Return True when the mutation's character range is covered by a mutate=true anchor.
+
+    Only full containment qualifies; partial overlaps do not.
+    """
+    return is_mutation_in_mutate_true_anchor(
+        Path(mutation.module_path), mutation.start_pos, mutation.end_pos
+    )
+
+
 def skip_item(work_db: WorkDBLike, item: WorkItem, output: str) -> None:
     """Mark ``item`` as SKIPPED in ``work_db`` with the given output label."""
     work_db.set_result(
@@ -87,14 +100,16 @@ def apply_mutation_filter(
     """
     Skip work items where every mutation satisfies ``predicate`` and lacks a pragma.
 
-    A mutation whose start line carries ``# pragma: mutate`` is treated as
-    mutable regardless of ``predicate``, so the opt-out applies uniformly
-    across all filters that use this helper.
+    This allows uniform opt-out across all filters that use this helper.
     """
 
     def _pragma_aware_predicate(mutation: MutationSpec) -> bool:
         """Return whether the mutation should be filtered after pragma checks."""
-        return not _has_pragma(mutation) and predicate(mutation)
+        return (
+            not _has_pragma(mutation)
+            and predicate(mutation)
+            and not _has_mutate_true_anchor(mutation)
+        )
 
     apply_matching_mutation_filter(work_db, _pragma_aware_predicate, output)
 
