@@ -2,7 +2,12 @@
 
 import re
 
-from cr_additions.utils.work_db import WorkDBLike, skip_item
+from cosmic_ray.work_item import MutationSpec
+
+from cr_additions.utils.work_db import (
+    WorkDBLike,
+    apply_mutation_filter_without_pragma,
+)
 
 
 def is_definition_name_match(
@@ -33,9 +38,13 @@ def filter_definition_regex(work_db: WorkDBLike, pattern: re.Pattern[str]) -> No
     a missing ``definition_name`` are skipped along with mutations whose name
     fails to match.
     """
-    for item in work_db.work_items:
-        if all(
-            not is_definition_name_match(mutation.definition_name, pattern)
-            for mutation in item.mutations
-        ):
-            skip_item(work_db, item, "Filtered by definition regex (no match)")
+
+    def _predicate(mutation: MutationSpec) -> bool:
+        """Return whether the mutation's definition name should be filtered."""
+        return not is_definition_name_match(mutation.definition_name, pattern)
+
+    apply_mutation_filter_without_pragma(
+        work_db,
+        _predicate,
+        "Filtered by definition regex (no match)",
+    )

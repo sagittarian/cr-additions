@@ -99,6 +99,15 @@ def apply_mutation_filter(
     apply_matching_mutation_filter(work_db, _pragma_aware_predicate, output)
 
 
+def apply_mutation_filter_without_pragma(
+    work_db: WorkDBLike,
+    predicate: Callable[[MutationSpec], bool],
+    output: str,
+) -> None:
+    """Skip work items by mutation without checking ``# pragma: mutate``."""
+    apply_matching_mutation_filter(work_db, predicate, output)
+
+
 def _adapt_position_predicate(
     predicate: Callable[[Path, int, int], bool],
 ) -> Callable[[MutationSpec], bool]:
@@ -126,7 +135,7 @@ def apply_position_filter_without_pragma(
     output: str,
 ) -> None:
     """Skip work items by position without checking ``# pragma: mutate``."""
-    apply_matching_mutation_filter(
+    apply_mutation_filter_without_pragma(
         work_db,
         _adapt_position_predicate(predicate),
         output,

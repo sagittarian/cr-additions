@@ -1,6 +1,7 @@
 """Tests for cr_additions.filters.definition_regex."""
 
 import re
+from pathlib import Path
 
 import pytest
 
@@ -74,6 +75,17 @@ class TestFilterDefinitionRegex:
         db = FakeWorkDB([item])
 
         filter_definition_regex(db, re.compile(".*"))
+
+        assert_skipped(db)
+
+    def test_skips_non_matching_item_with_pragma(self, tmp_path: Path) -> None:
+        """Definition-regex filtering ignores pragma comments."""
+        src = tmp_path / "foo.py"
+        src.write_text("def other_func(): pass  # pragma: mutate\n")
+        item = make_item(make_mutation(str(src), 1, definition_name="other_func"))
+        db = FakeWorkDB([item])
+
+        filter_definition_regex(db, re.compile("my_func"))
 
         assert_skipped(db)
 
