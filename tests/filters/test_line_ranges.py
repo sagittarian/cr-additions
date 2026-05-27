@@ -272,6 +272,17 @@ class TestFilterLineRanges:
 
         assert_work_item_skipped(db)
 
+    def test_skips_items_outside_spec_with_pragma(self, tmp_path: Path) -> None:
+        """Skip items outside the specs even when their source line has a pragma."""
+        src = tmp_path / "foo.py"
+        src.write_text("x = 1  # pragma: mutate\n")
+        item = make_item(make_mutation(str(src), 1))
+        db = FakeWorkDB([item])
+
+        filter_line_ranges(db, (line_range_spec(str(src), "2-10"),))
+
+        assert_work_item_skipped(db)
+
     def test_keeps_items_inside_spec(self) -> None:
         """Keep items whose mutations fall inside a spec."""
         item = make_item(make_mutation("foo.py", 5))

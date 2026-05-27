@@ -3,7 +3,10 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from cr_additions.utils.work_db import WorkDBLike, apply_position_filter
+from cr_additions.utils.work_db import (
+    WorkDBLike,
+    apply_position_filter_without_pragma,
+)
 
 
 @dataclass(frozen=True)
@@ -118,7 +121,7 @@ def filter_line_ranges(work_db: WorkDBLike, specs: tuple[LineRangeSpec, ...]) ->
     path and its start line. Mutations in files not mentioned by any spec
     are also skipped.
     """
-    apply_position_filter(
+    apply_position_filter_without_pragma(
         work_db,
         lambda module_path, line, _column: (
             not is_in_line_range(module_path, line, specs)

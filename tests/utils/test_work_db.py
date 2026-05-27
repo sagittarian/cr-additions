@@ -5,9 +5,12 @@ from pathlib import Path
 import pytest
 from cosmic_ray.work_item import MutationSpec, WorkerOutcome, WorkItem
 
+from cr_additions.filters.enum_comparison import filter_enum_comparison
+from cr_additions.filters.spor import filter_spor
 from cr_additions.utils.work_db import (
     apply_mutation_filter,
     apply_position_filter,
+    apply_position_filter_without_pragma,
     skip_item,
 )
 from tests.filters.conftest import FakeWorkDB, make_item, make_mutation
@@ -37,8 +40,106 @@ class TestSkipItem:
         assert result.diff is None
 
 
+class TestPragmaMutate:
+    """Tests for # pragma: mutate opt-out in apply_mutation_filter."""
+
+    def test_single_mutation_with_pragma_is_not_skipped(self, tmp_path: Path) -> None:
+        """A mutation whose start line has # pragma: mutate is kept."""
+        src = tmp_path / "m.py"
+        src.write_text("x = 1  # pragma: mutate\n")
+        item = make_item(make_mutation(str(src), 1))
+        db = FakeWorkDB([item])
+
+        apply_mutation_filter(db, lambda _m: True, "skipped")
+
+        assert item.job_id not in db.results
+
+    def test_mutation_without_pragma_is_not_skipped_by_pragma(
+        self, tmp_path: Path
+    ) -> None:
+        """A mutation whose line has no pragma is not skipped by the pragma check."""
+        src = tmp_path / "m.py"
+        src.write_text("x = 1\n")
+        item = make_item(make_mutation(str(src), 1))
+        db = FakeWorkDB([item])
+
+        apply_mutation_filter(db, lambda _m: False, "skipped")
+
+        assert item.job_id not in db.results
+
+    def test_multi_mutation_item_kept_when_only_one_has_pragma(
+        self, tmp_path: Path
+    ) -> None:
+        """Item is kept when one matching mutation has pragma but another does not."""
+        src = tmp_path / "m.py"
+        src.write_text("x = 1  # pragma: mutate\ny = 2\n")
+        item = make_item(
+            make_mutation(str(src), 1),
+            make_mutation(str(src), 2),
+        )
+        db = FakeWorkDB([item])
+
+        apply_mutation_filter(db, lambda _m: True, "skipped")
+
+        assert item.job_id not in db.results
+
+    def test_pragma_in_string_literal_is_not_treated_as_pragma(
+        self, tmp_path: Path
+    ) -> None:
+        """A string containing '# pragma: mutate' does not count as a pragma."""
+        src = tmp_path / "m.py"
+        src.write_text('x = "# pragma: mutate"\n')
+        item = make_item(make_mutation(str(src), 1))
+        db = FakeWorkDB([item])
+
+        apply_mutation_filter(db, lambda _m: True, "skipped")
+
+        assert db.results[item.job_id].worker_outcome == WorkerOutcome.SKIPPED
+
+    def test_pragma_keeps_mutation_regardless_of_predicate(
+        self, tmp_path: Path
+    ) -> None:
+        """Pragma opt-out prevents the predicate from filtering the mutation."""
+        src = tmp_path / "m.py"
+        src.write_text("x = 1  # pragma: mutate\n")
+        item = make_item(make_mutation(str(src), 1))
+        db = FakeWorkDB([item])
+
+        apply_mutation_filter(db, lambda _m: True, "skipped")
+
+        assert item.job_id not in db.results
+
+    def test_enum_comparison_filter_respects_pragma(self, tmp_path: Path) -> None:
+        """Enum-comparison filter keeps mutations on pragma-marked lines."""
+        src = tmp_path / "m.py"
+        src.write_text("x == y  # pragma: mutate\n")
+        item = make_item(
+            make_mutation(
+                str(src),
+                1,
+                operator_name="core/ReplaceComparisonOperator_Eq_Is",
+            )
+        )
+        db = FakeWorkDB([item])
+
+        filter_enum_comparison(db)
+
+        assert item.job_id not in db.results
+
+    def test_spor_filter_respects_pragma(self, tmp_path: Path) -> None:
+        """Spor filter keeps mutations on pragma-marked lines."""
+        src = tmp_path / "m.py"
+        src.write_text("x = 1  # pragma: mutate\n")
+        item = make_item(make_mutation(str(src), 1))
+        db = FakeWorkDB([item])
+
+        filter_spor(db)
+
+        assert item.job_id not in db.results
+
+
 class TestApplyMutationFilter:
-    """Tests for _apply_mutation_filter."""
+    """Tests for apply_mutation_filter."""
 
     def test_skips_when_predicate_true_for_all(self) -> None:
         """Item is skipped when the predicate returns True for every mutation."""
@@ -172,3 +273,22 @@ class TestApplyPositionFilter:
 
         assert item1.job_id in db.results
         assert item2.job_id not in db.results
+
+
+class TestApplyPositionFilterWithoutPragma:
+    """Tests for apply_position_filter_without_pragma."""
+
+    def test_skips_even_when_mutation_has_pragma(self, tmp_path: Path) -> None:
+        """A matching position is skipped without checking source pragmas."""
+        src = tmp_path / "m.py"
+        src.write_text("x = 1  # pragma: mutate\n")
+        item = make_item(make_mutation(str(src), 1))
+        db = FakeWorkDB([item])
+
+        apply_position_filter_without_pragma(
+            db,
+            lambda _p, _l, _c: True,
+            "skipped",
+        )
+
+        assert db.results[item.job_id].worker_outcome == WorkerOutcome.SKIPPED

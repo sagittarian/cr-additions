@@ -1,10 +1,16 @@
 """Shared helpers for marking Cosmic Ray work items as SKIPPED."""
 
+import io
+import tokenize
 from collections.abc import Callable, Iterable
+from functools import cache
 from pathlib import Path
 from typing import Protocol
 
 from cosmic_ray.work_item import MutationSpec, WorkerOutcome, WorkItem, WorkResult
+
+_PRAGMA_TEXT = "pragma: mutate"
+"""Substring that marks a line as opted out of being filtered."""
 
 
 class WorkDBLike(Protocol):
@@ -24,6 +30,31 @@ FilterApplier = Callable[[WorkDBLike], None]
 """A function that applies a filter to a Cosmic Ray WorkDB."""
 
 
+@cache
+def _pragma_lines(module_path: Path) -> frozenset[int]:
+    """
+    Return 1-based line numbers that carry a ``# pragma: mutate`` comment.
+
+    Uses Python's tokenizer to distinguish real comments from strings that
+    happen to contain the pragma text.  Returns an empty set when the file
+    cannot be tokenized.
+    """
+    try:
+        source = module_path.read_bytes()
+        lines: set[int] = set()
+        for tok in tokenize.tokenize(io.BytesIO(source).readline):
+            if tok.type == tokenize.COMMENT and _PRAGMA_TEXT in tok.string:
+                lines.add(tok.start[0])
+        return frozenset(lines)
+    except (OSError, tokenize.TokenError):
+        return frozenset()
+
+
+def _has_pragma(mutation: MutationSpec) -> bool:
+    """Return True when the mutation's start line should stay mutable."""
+    return mutation.start_pos[0] in _pragma_lines(Path(mutation.module_path))
+
+
 def skip_item(work_db: WorkDBLike, item: WorkItem, output: str) -> None:
     """Mark ``item`` as SKIPPED in ``work_db`` with the given output label."""
     work_db.set_result(
@@ -37,7 +68,7 @@ def skip_item(work_db: WorkDBLike, item: WorkItem, output: str) -> None:
     )
 
 
-def apply_mutation_filter(
+def apply_matching_mutation_filter(
     work_db: WorkDBLike,
     predicate: Callable[[MutationSpec], bool],
     output: str,
@@ -48,15 +79,55 @@ def apply_mutation_filter(
             skip_item(work_db, item, output)
 
 
-def apply_position_filter(
+def apply_mutation_filter(
     work_db: WorkDBLike,
-    predicate: Callable[[Path, int, int], bool],
+    predicate: Callable[[MutationSpec], bool],
     output: str,
 ) -> None:
-    """Skip work items where every mutation's start position satisfies ``predicate``."""
+    """
+    Skip work items where every mutation satisfies ``predicate`` and lacks a pragma.
+
+    A mutation whose start line carries ``# pragma: mutate`` is treated as
+    mutable regardless of ``predicate``, so the opt-out applies uniformly
+    across all filters that use this helper.
+    """
+
+    def _pragma_aware_predicate(mutation: MutationSpec) -> bool:
+        """Return whether the mutation should be filtered after pragma checks."""
+        return not _has_pragma(mutation) and predicate(mutation)
+
+    apply_matching_mutation_filter(work_db, _pragma_aware_predicate, output)
+
+
+def _adapt_position_predicate(
+    predicate: Callable[[Path, int, int], bool],
+) -> Callable[[MutationSpec], bool]:
+    """Return a mutation predicate backed by a start-position predicate."""
 
     def _position_predicate(mutation: MutationSpec) -> bool:
         """Adapt a position predicate to accept a full MutationSpec."""
         return predicate(Path(mutation.module_path), *mutation.start_pos)
 
-    apply_mutation_filter(work_db, _position_predicate, output)
+    return _position_predicate
+
+
+def apply_position_filter(
+    work_db: WorkDBLike,
+    predicate: Callable[[Path, int, int], bool],
+    output: str,
+) -> None:
+    """Skip work items by position while respecting ``# pragma: mutate``."""
+    apply_mutation_filter(work_db, _adapt_position_predicate(predicate), output)
+
+
+def apply_position_filter_without_pragma(
+    work_db: WorkDBLike,
+    predicate: Callable[[Path, int, int], bool],
+    output: str,
+) -> None:
+    """Skip work items by position without checking ``# pragma: mutate``."""
+    apply_matching_mutation_filter(
+        work_db,
+        _adapt_position_predicate(predicate),
+        output,
+    )
