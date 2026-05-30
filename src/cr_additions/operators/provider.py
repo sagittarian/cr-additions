@@ -11,6 +11,7 @@ from cr_additions.operators.drop_augmented_assignment import DropAugmentedAssign
 from cr_additions.operators.drop_call_argument import DropCallArgument
 from cr_additions.operators.drop_else_clause import DropElseClause
 from cr_additions.operators.drop_statement import DropStatement
+from cr_additions.operators.replace_argument_with_none import ReplaceArgumentWithNone
 from cr_additions.operators.replace_block_with_pass import ReplaceBlockWithPass
 from cr_additions.operators.swap_adjacent_statements import SwapAdjacentStatements
 from cr_additions.operators.swap_all_any import SwapAllAny
@@ -26,6 +27,7 @@ _OPERATORS: dict[str, type] = {
     "DropAugmentedAssignment": DropAugmentedAssignment,
     "DropElseClause": DropElseClause,
     "DropStatement": DropStatement,
+    "ReplaceArgumentWithNone": ReplaceArgumentWithNone,
     "ReplaceBlockWithPass": ReplaceBlockWithPass,
     "SwapAdjacentStatements": SwapAdjacentStatements,
     "SwapAllAny": SwapAllAny,
