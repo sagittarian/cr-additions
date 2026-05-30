@@ -7,6 +7,7 @@ from cr_additions.operators.augmented_assignment_to_assignment import (
 )
 from cr_additions.operators.drop_assignment import DropAssignment
 from cr_additions.operators.drop_augmented_assignment import DropAugmentedAssignment
+from cr_additions.operators.drop_else_clause import DropElseClause
 from cr_additions.operators.drop_statement import DropStatement
 from cr_additions.operators.swap_augmented_assignment import _generate_all_swap_ops
 
@@ -14,6 +15,7 @@ _OPERATORS: dict[str, type] = {
     "AugmentedAssignmentToAssignment": AugmentedAssignmentToAssignment,
     "DropAssignment": DropAssignment,
     "DropAugmentedAssignment": DropAugmentedAssignment,
+    "DropElseClause": DropElseClause,
     "DropStatement": DropStatement,
 }
 """Registry mapping operator name to class."""
