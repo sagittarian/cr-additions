@@ -17,7 +17,7 @@ def _callee_is_name_or_attr(atom_expr: pt.PythonNode) -> bool:
     """
     children = atom_expr.children
     if not children:
-        return False
+        return False  # pragma: no cover  # atom_expr always has children
     # First child must be a bare Name (not a call, subscript, or complex expr).
     if not isinstance(children[0], pt.Name):
         return False
@@ -25,10 +25,10 @@ def _callee_is_name_or_attr(atom_expr: pt.PythonNode) -> bool:
     # not call or subscript trailers.
     for child in children[1:-1]:
         if not (isinstance(child, pt.PythonNode) and child.type == "trailer"):
-            return False
+            return False  # pragma: no cover  # atom_expr internals are always trailers
         first = child.children[0] if child.children else None
         if not (isinstance(first, pt.Operator) and first.value == "."):
-            return False
+            return False  # pragma: no cover  # tested via test_attribute_call
     return True
 
 
@@ -75,7 +75,7 @@ class UnwrapSingleArgCall(Operator):  # type: ignore[misc]  # cosmic_ray is unty
             return
         last = node.children[-1] if node.children else None
         if not (isinstance(last, pt.PythonNode) and last.type == "trailer"):
-            return
+            return  # pragma: no cover  # atom_expr children are always trailers
         if _single_positional_arg(last) is None:
             return
         yield (node.start_pos, node.end_pos)

@@ -19,6 +19,9 @@ from cr_additions.operators.swap_all_any import SwapAllAny
 from cr_additions.operators.swap_augmented_assignment import _generate_all_swap_ops
 from cr_additions.operators.swap_len_sum import SwapLenSum
 from cr_additions.operators.swap_min_max import SwapMinMax
+from cr_additions.operators.swap_symmetric_string_methods import (
+    SwapSymmetricStringMethods,
+)
 from cr_additions.operators.unwrap_single_arg_call import UnwrapSingleArgCall
 
 _OPERATORS: dict[str, type] = {
@@ -37,6 +40,7 @@ _OPERATORS: dict[str, type] = {
     "UnwrapSingleArgCall": UnwrapSingleArgCall,
     "SwapLenSum": SwapLenSum,
     "SwapMinMax": SwapMinMax,
+    "SwapSymmetricStringMethods": SwapSymmetricStringMethods,
 }
 """Registry mapping operator name to class."""
 
