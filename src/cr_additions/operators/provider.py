@@ -12,6 +12,7 @@ from cr_additions.operators.drop_call_argument import DropCallArgument
 from cr_additions.operators.drop_else_clause import DropElseClause
 from cr_additions.operators.drop_no_op_method_call import DropNoOpMethodCall
 from cr_additions.operators.drop_statement import DropStatement
+from cr_additions.operators.empty_literal_to_non_empty import EmptyLiteralToNonEmpty
 from cr_additions.operators.literal_to_empty import LiteralToEmpty
 from cr_additions.operators.replace_argument_with_none import ReplaceArgumentWithNone
 from cr_additions.operators.replace_block_with_pass import ReplaceBlockWithPass
@@ -31,6 +32,7 @@ _OPERATORS: dict[str, type] = {
     "DropCallArgument": DropCallArgument,
     "DropNoOpMethodCall": DropNoOpMethodCall,
     "DropAssignment": DropAssignment,
+    "EmptyLiteralToNonEmpty": EmptyLiteralToNonEmpty,
     "LiteralToEmpty": LiteralToEmpty,
     "DropAugmentedAssignment": DropAugmentedAssignment,
     "DropElseClause": DropElseClause,
