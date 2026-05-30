@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from cr_additions.operators.augmented_assignment_to_assignment import (
     AugmentedAssignmentToAssignment,
 )
+from cr_additions.operators.comparison_to_bool import ComparisonToBool
 from cr_additions.operators.drop_assignment import DropAssignment
 from cr_additions.operators.drop_augmented_assignment import DropAugmentedAssignment
 from cr_additions.operators.drop_else_clause import DropElseClause
@@ -15,6 +16,7 @@ from cr_additions.operators.swap_augmented_assignment import _generate_all_swap_
 
 _OPERATORS: dict[str, type] = {
     "AugmentedAssignmentToAssignment": AugmentedAssignmentToAssignment,
+    "ComparisonToBool": ComparisonToBool,
     "DropAssignment": DropAssignment,
     "DropAugmentedAssignment": DropAugmentedAssignment,
     "DropElseClause": DropElseClause,
