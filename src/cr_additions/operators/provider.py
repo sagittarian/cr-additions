@@ -14,6 +14,7 @@ from cr_additions.operators.drop_no_op_method_call import DropNoOpMethodCall
 from cr_additions.operators.drop_statement import DropStatement
 from cr_additions.operators.empty_literal_to_non_empty import EmptyLiteralToNonEmpty
 from cr_additions.operators.literal_to_empty import LiteralToEmpty
+from cr_additions.operators.numeric_magnitude_swap import NumericMagnitudeSwap
 from cr_additions.operators.replace_argument_with_none import ReplaceArgumentWithNone
 from cr_additions.operators.replace_block_with_pass import ReplaceBlockWithPass
 from cr_additions.operators.swap_adjacent_statements import SwapAdjacentStatements
@@ -34,6 +35,7 @@ _OPERATORS: dict[str, type] = {
     "DropAssignment": DropAssignment,
     "EmptyLiteralToNonEmpty": EmptyLiteralToNonEmpty,
     "LiteralToEmpty": LiteralToEmpty,
+    "NumericMagnitudeSwap": NumericMagnitudeSwap,
     "DropAugmentedAssignment": DropAugmentedAssignment,
     "DropElseClause": DropElseClause,
     "DropStatement": DropStatement,
