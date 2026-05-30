@@ -3,9 +3,11 @@
 from collections.abc import Iterator
 
 from cr_additions.operators.drop_assignment import DropAssignment
+from cr_additions.operators.drop_statement import DropStatement
 
 _OPERATORS: dict[str, type] = {
     "DropAssignment": DropAssignment,
+    "DropStatement": DropStatement,
 }
 """Registry mapping operator name to class."""
 
