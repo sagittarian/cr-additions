@@ -14,6 +14,7 @@ from cr_additions.operators.replace_block_with_pass import ReplaceBlockWithPass
 from cr_additions.operators.swap_adjacent_statements import SwapAdjacentStatements
 from cr_additions.operators.swap_all_any import SwapAllAny
 from cr_additions.operators.swap_augmented_assignment import _generate_all_swap_ops
+from cr_additions.operators.swap_len_sum import SwapLenSum
 from cr_additions.operators.swap_min_max import SwapMinMax
 
 _OPERATORS: dict[str, type] = {
@@ -26,6 +27,7 @@ _OPERATORS: dict[str, type] = {
     "ReplaceBlockWithPass": ReplaceBlockWithPass,
     "SwapAdjacentStatements": SwapAdjacentStatements,
     "SwapAllAny": SwapAllAny,
+    "SwapLenSum": SwapLenSum,
     "SwapMinMax": SwapMinMax,
 }
 """Registry mapping operator name to class."""
