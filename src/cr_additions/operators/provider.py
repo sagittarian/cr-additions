@@ -10,6 +10,7 @@ from cr_additions.operators.drop_augmented_assignment import DropAugmentedAssign
 from cr_additions.operators.drop_else_clause import DropElseClause
 from cr_additions.operators.drop_statement import DropStatement
 from cr_additions.operators.replace_block_with_pass import ReplaceBlockWithPass
+from cr_additions.operators.swap_adjacent_statements import SwapAdjacentStatements
 from cr_additions.operators.swap_augmented_assignment import _generate_all_swap_ops
 
 _OPERATORS: dict[str, type] = {
@@ -19,6 +20,7 @@ _OPERATORS: dict[str, type] = {
     "DropElseClause": DropElseClause,
     "DropStatement": DropStatement,
     "ReplaceBlockWithPass": ReplaceBlockWithPass,
+    "SwapAdjacentStatements": SwapAdjacentStatements,
 }
 """Registry mapping operator name to class."""
 
