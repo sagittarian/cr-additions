@@ -8,6 +8,7 @@ from cr_additions.operators.augmented_assignment_to_assignment import (
 from cr_additions.operators.comparison_to_bool import ComparisonToBool
 from cr_additions.operators.drop_assignment import DropAssignment
 from cr_additions.operators.drop_augmented_assignment import DropAugmentedAssignment
+from cr_additions.operators.drop_call_argument import DropCallArgument
 from cr_additions.operators.drop_else_clause import DropElseClause
 from cr_additions.operators.drop_statement import DropStatement
 from cr_additions.operators.replace_block_with_pass import ReplaceBlockWithPass
@@ -20,6 +21,7 @@ from cr_additions.operators.swap_min_max import SwapMinMax
 _OPERATORS: dict[str, type] = {
     "AugmentedAssignmentToAssignment": AugmentedAssignmentToAssignment,
     "ComparisonToBool": ComparisonToBool,
+    "DropCallArgument": DropCallArgument,
     "DropAssignment": DropAssignment,
     "DropAugmentedAssignment": DropAugmentedAssignment,
     "DropElseClause": DropElseClause,
