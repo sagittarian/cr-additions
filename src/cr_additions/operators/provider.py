@@ -18,6 +18,7 @@ from cr_additions.operators.swap_all_any import SwapAllAny
 from cr_additions.operators.swap_augmented_assignment import _generate_all_swap_ops
 from cr_additions.operators.swap_len_sum import SwapLenSum
 from cr_additions.operators.swap_min_max import SwapMinMax
+from cr_additions.operators.unwrap_single_arg_call import UnwrapSingleArgCall
 
 _OPERATORS: dict[str, type] = {
     "AugmentedAssignmentToAssignment": AugmentedAssignmentToAssignment,
@@ -31,6 +32,7 @@ _OPERATORS: dict[str, type] = {
     "ReplaceBlockWithPass": ReplaceBlockWithPass,
     "SwapAdjacentStatements": SwapAdjacentStatements,
     "SwapAllAny": SwapAllAny,
+    "UnwrapSingleArgCall": UnwrapSingleArgCall,
     "SwapLenSum": SwapLenSum,
     "SwapMinMax": SwapMinMax,
 }
