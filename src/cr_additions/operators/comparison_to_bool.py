@@ -32,7 +32,7 @@ class ComparisonToBool(Operator):  # type: ignore[misc]  # cosmic_ray is untyped
     def mutate(self, node: t.BaseNode, index: int) -> t.BaseNode | None:
         """Replace the comparison with True (index 0) or False (index 1)."""
         if not isinstance(node, pt.PythonNode):
-            return node
+            return node  # pragma: no cover  # mutation_positions guards this
         bool_value = _BOOL_VALUES[index]
         # Preserve the leading whitespace of the original comparison.
         prefix: str = node.get_first_leaf().prefix  # type: ignore[no-untyped-call]

@@ -60,12 +60,12 @@ def _numeric_magnitude_replacement(node: pt.Number) -> str | None:
     if is_float:
         try:
             return _float_replacement(abs(float(value)))
-        except ValueError:
-            return None  # pragma: no cover  # parso never emits invalid floats
+        except ValueError:  # pragma: no cover  # parso never emits invalid floats
+            return None
     try:
         return _int_replacement(abs(int(value, 0)))
-    except ValueError:
-        return None  # pragma: no cover  # parso never emits invalid int literals
+    except ValueError:  # pragma: no cover  # parso never emits invalid int literals
+        return None
 
 
 class NumericMagnitudeSwap(Operator):  # type: ignore[misc]  # cosmic_ray is untyped

@@ -26,6 +26,10 @@ class TestNoMutation:
         """Zero is not mutated (already covered by EmptyLiteralToNonEmpty)."""
         assert mutate("x = 0\n") is None
 
+    def test_zero_float(self) -> None:
+        """Zero as a float is not mutated."""
+        assert mutate("x = 0.0\n") is None
+
 
 class TestSmallToLarge:
     """Small literals become a large value."""
@@ -61,6 +65,16 @@ class TestLargeToSmall:
     def test_large_float(self) -> None:
         """A float ≥ 100.0 becomes 1.0."""
         assert mutate("x = 1000.0\n") == "x = 1.0\n"
+
+
+class TestExamples:
+    """The examples() method returns valid, reproducible mutations."""
+
+    def test_examples_are_valid(self) -> None:
+        """Each Example produces the expected mutant at the stated occurrence."""
+        for ex in NumericMagnitudeSwap.examples():
+            result = mutate(ex.pre_mutation_code, occurrence=ex.occurrence)
+            assert result == ex.post_mutation_code
 
 
 class TestProviderRegistration:

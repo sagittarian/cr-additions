@@ -95,6 +95,16 @@ class TestInContext:
         assert mutate(code, occurrence=3) == "a < b\nFalse\n"
 
 
+class TestExamples:
+    """The examples() method returns valid, reproducible mutations."""
+
+    def test_examples_are_valid(self) -> None:
+        """Each Example produces the expected mutant at the stated occurrence."""
+        for ex in ComparisonToBool.examples():
+            result = mutate(ex.pre_mutation_code, occurrence=ex.occurrence)
+            assert result == ex.post_mutation_code
+
+
 class TestProviderRegistration:
     """ComparisonToBool is accessible through the OperatorProvider."""
 
