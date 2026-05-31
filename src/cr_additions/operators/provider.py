@@ -2,6 +2,9 @@
 
 from collections.abc import Iterator
 
+from cr_additions.operators.assignment_value_to_empty import (
+    _generate_all_assignment_value_ops,
+)
 from cr_additions.operators.augmented_assignment_to_assignment import (
     AugmentedAssignmentToAssignment,
 )
@@ -57,6 +60,7 @@ _OPERATORS: dict[str, type] = {
 """Registry mapping operator name to class."""
 
 _OPERATORS.update(_generate_all_swap_ops())
+_OPERATORS.update(_generate_all_assignment_value_ops())
 
 
 class OperatorProvider:
