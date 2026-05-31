@@ -19,6 +19,7 @@ from cr_additions.operators.empty_literal_to_non_empty import EmptyLiteralToNonE
 from cr_additions.operators.lambda_to_none import LambdaToNone
 from cr_additions.operators.literal_to_empty import LiteralToEmpty
 from cr_additions.operators.mutate_dict_keys import MutateDictKeys
+from cr_additions.operators.mutate_regex_literal import _generate_all_regex_ops
 from cr_additions.operators.mutate_string_literal import MutateStringLiteral
 from cr_additions.operators.numeric_magnitude_swap import NumericMagnitudeSwap
 from cr_additions.operators.replace_argument_with_none import ReplaceArgumentWithNone
@@ -61,6 +62,7 @@ _OPERATORS: dict[str, type] = {
 
 _OPERATORS.update(_generate_all_swap_ops())
 _OPERATORS.update(_generate_all_assignment_value_ops())
+_OPERATORS.update(_generate_all_regex_ops())
 
 
 class OperatorProvider:
