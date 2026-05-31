@@ -13,6 +13,7 @@ from cr_additions.operators.drop_else_clause import DropElseClause
 from cr_additions.operators.drop_no_op_method_call import DropNoOpMethodCall
 from cr_additions.operators.drop_statement import DropStatement
 from cr_additions.operators.empty_literal_to_non_empty import EmptyLiteralToNonEmpty
+from cr_additions.operators.lambda_to_none import LambdaToNone
 from cr_additions.operators.literal_to_empty import LiteralToEmpty
 from cr_additions.operators.mutate_dict_keys import MutateDictKeys
 from cr_additions.operators.mutate_string_literal import MutateStringLiteral
@@ -36,6 +37,7 @@ _OPERATORS: dict[str, type] = {
     "DropNoOpMethodCall": DropNoOpMethodCall,
     "DropAssignment": DropAssignment,
     "EmptyLiteralToNonEmpty": EmptyLiteralToNonEmpty,
+    "LambdaToNone": LambdaToNone,
     "LiteralToEmpty": LiteralToEmpty,
     "MutateDictKeys": MutateDictKeys,
     "MutateStringLiteral": MutateStringLiteral,
