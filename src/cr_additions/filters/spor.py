@@ -88,6 +88,8 @@ def _spor_list_json() -> list[object] | None:
     """
     try:
         completed = subprocess.run(
+            # Reason: spor is a project tool resolved via PATH; a full path
+            # would be brittle and wrong here.
             ["spor", "list", "--json", "."],  # noqa: S607
             capture_output=True,
             text=True,
