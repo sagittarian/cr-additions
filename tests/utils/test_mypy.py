@@ -1,6 +1,7 @@
 """Tests for cr_additions.utils.mypy."""
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from mypy.nodes import ComparisonExpr
@@ -14,6 +15,10 @@ from cr_additions.utils.mypy import (
     mypy_types,
     str_left_operand_positions,
 )
+
+if TYPE_CHECKING:
+    from mypy.nodes import Expression
+    from mypy.types import Type
 
 
 @pytest.fixture(autouse=True)
@@ -156,8 +161,8 @@ class TestMypyTypes:
         """Skips the mypy build when the types side cache already has the path."""
         module_file = tmp_path / "m.py"
         module_file.write_text("x = 1\n")
-        prepopulated: dict[object, object] = {}
-        _build_types_cache[module_file] = prepopulated  # type: ignore[assignment]
+        prepopulated: dict[Expression, Type] = {}
+        mocker.patch.dict(_build_types_cache, {module_file: prepopulated})
         build_mock = mocker.patch("cr_additions.utils.mypy.build")
 
         result = mypy_types(module_file)
