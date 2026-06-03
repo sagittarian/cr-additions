@@ -2,6 +2,9 @@
 
 import logging
 import re
+from collections.abc import Iterator
+from dataclasses import dataclass
+from typing import TypeAlias
 
 import click
 from cosmic_ray.work_db import use_db
@@ -52,36 +55,69 @@ def _build_named_filter(
     return FILTERS[filter_name]
 
 
-def _build_selected_filters(
+@dataclass
+class LineRanges:
+    line_range_specs: tuple[LineRangeSpec, ...]
+
+    def filters(self) -> Iterator[FilterApplier]:
+        yield lambda work_db: filter_line_ranges(work_db, self.line_range_specs)
+
+
+@dataclass
+class DefinitionRegex:
+    definition_regex: re.Pattern[str]
+
+    def filters(self) -> Iterator[FilterApplier]:
+        yield lambda work_db: filter_definition_regex(work_db, self.definition_regex)
+
+
+@dataclass
+class NamedFilter:
+    name: str
+    log_receiver_names: tuple[str, ...]
+
+    def filters(self) -> Iterator[FilterApplier]:
+        yield _build_named_filter(self.name, self.log_receiver_names)
+
+
+@dataclass
+class AllFilters:
+    line_range_specs: tuple[LineRangeSpec, ...] | None
+    definition_regex: re.Pattern[str] | None
+    log_receiver_names: tuple[str, ...]
+
+    def filters(self) -> Iterator[FilterApplier]:
+        for name in FILTERS:
+            yield _build_named_filter(name, self.log_receiver_names)
+        if self.line_range_specs:
+            yield from LineRanges(self.line_range_specs).filters()
+        if self.definition_regex is not None:
+            yield from DefinitionRegex(self.definition_regex).filters()
+
+
+FilterArgs: TypeAlias = LineRanges | DefinitionRegex | NamedFilter | AllFilters
+
+
+def _build_filter_args(
     filter_name: str,
     line_range_specs: tuple[LineRangeSpec, ...],
-    definition_regex: re.Pattern[str] | None,
-    log_receiver_names: tuple[str, ...] = (),
-) -> list[FilterApplier]:
-    """Return the filter functions selected by the CLI arguments."""
+    compiled_regex: re.Pattern[str] | None,
+    log_receivers: tuple[str, ...],
+) -> FilterArgs:
+    """Build the FilterArgs for the selected filter, validating filter-specific args."""
     if filter_name == "all":
-        selected: list[FilterApplier] = [
-            _build_named_filter(name, log_receiver_names) for name in FILTERS
-        ]
-        if line_range_specs:
-            selected.append(
-                lambda work_db: filter_line_ranges(work_db, line_range_specs)
-            )
-        if definition_regex is not None:
-            selected.append(
-                lambda work_db: filter_definition_regex(work_db, definition_regex)
-            )
-        return selected
-
+        return AllFilters(line_range_specs, compiled_regex, log_receivers)
     if filter_name == "line-ranges":
-        return [lambda work_db: filter_line_ranges(work_db, line_range_specs)]
-
+        if not line_range_specs:
+            raise click.UsageError(
+                "line-ranges requires at least one --line-range FILE:RANGES"
+            )
+        return LineRanges(line_range_specs)
     if filter_name == "definition-regex":
-        if definition_regex is None:  # pragma: no cover
-            return []
-        return [lambda work_db: filter_definition_regex(work_db, definition_regex)]
-
-    return [_build_named_filter(filter_name, log_receiver_names)]
+        if compiled_regex is None:
+            raise click.UsageError("definition-regex requires --definition-regex REGEX")
+        return DefinitionRegex(compiled_regex)
+    return NamedFilter(filter_name, log_receivers)
 
 
 @click.group()
@@ -145,19 +181,13 @@ def filter_(  # noqa: PLR0913
     except (ValueError, re.error) as error:
         raise click.UsageError(str(error)) from error
 
-    if filter_name == "line-ranges" and not line_range_specs:
-        raise click.UsageError(
-            "line-ranges requires at least one --line-range FILE:RANGES"
-        )
-    if filter_name == "definition-regex" and compiled_regex is None:
-        raise click.UsageError("definition-regex requires --definition-regex REGEX")
     if log_receivers and filter_name not in ("logging", "all"):
         raise click.UsageError("--log-receiver can only be used with logging or all")
 
-    selected = _build_selected_filters(
+    filter_args = _build_filter_args(
         filter_name, line_range_specs, compiled_regex, log_receivers
     )
 
     with use_db(session) as work_db:
-        for filter_func in selected:
+        for filter_func in filter_args.filters():
             filter_func(work_db)

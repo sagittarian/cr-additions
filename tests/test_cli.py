@@ -11,7 +11,10 @@ from click.testing import CliRunner
 from pytest_mock import MockerFixture
 
 from cr_additions._cli import (
-    _build_selected_filters,
+    AllFilters,
+    DefinitionRegex,
+    LineRanges,
+    NamedFilter,
     _compile_definition_regex,
     _parse_line_range_specs,
     filter_,
@@ -72,61 +75,58 @@ class TestCompileDefinitionRegex:
             _compile_definition_regex("[invalid")
 
 
-class TestBuildSelectedFilters:
-    """Tests for _build_selected_filters."""
+class TestFilterArgs:
+    """Tests for FilterArgs dataclasses."""
 
-    def test_single_named_filter(self) -> None:
-        """A named filter returns a list with exactly that filter function."""
-        selected = _build_selected_filters("top-level", (), None)
-        assert selected == [FILTERS["top-level"]]
+    def test_named_filter_yields_filter_function(self) -> None:
+        """NamedFilter.filters() yields the corresponding filter function."""
+        assert list(NamedFilter("top-level", ()).filters()) == [FILTERS["top-level"]]
 
     def test_all_includes_all_named_filters(self) -> None:
-        """'all' returns at least all named filters."""
-        selected = _build_selected_filters("all", (), None)
+        """AllFilters.filters() yields all named filters."""
+        result = list(AllFilters((), None, ()).filters())
         for func in FILTERS.values():
-            assert func in selected
+            assert func in result
 
     def test_all_with_line_ranges_adds_filter(self) -> None:
-        """'all' with line range specs includes an extra line-ranges applier."""
+        """AllFilters with line range specs includes an extra line-ranges applier."""
         specs = _parse_line_range_specs(("m.py:1-10",))
-        selected = _build_selected_filters("all", specs, None)
-        assert len(selected) == len(FILTERS) + 1
+        result = list(AllFilters(specs, None, ()).filters())
+        assert len(result) == len(FILTERS) + 1
 
     def test_all_with_definition_regex_adds_filter(self) -> None:
-        """'all' with a definition regex includes an extra definition-regex applier."""
-        pattern = re.compile("^test")
-        selected = _build_selected_filters("all", (), pattern)
-        assert len(selected) == len(FILTERS) + 1
+        """AllFilters with a definition regex includes an extra applier."""
+        result = list(AllFilters((), re.compile("^test"), ()).filters())
+        assert len(result) == len(FILTERS) + 1
 
-    def test_line_ranges_filter(self) -> None:
-        """'line-ranges' returns a single callable."""
+    def test_line_ranges_yields_single_filter(self) -> None:
+        """LineRanges.filters() yields a single callable."""
         specs = _parse_line_range_specs(("m.py:1-5",))
-        selected = _build_selected_filters("line-ranges", specs, None)
-        assert len(selected) == 1
+        assert len(list(LineRanges(specs).filters())) == 1
 
-    def test_definition_regex_filter(self) -> None:
-        """'definition-regex' with a pattern returns a single callable."""
-        pattern = re.compile("^test")
-        selected = _build_selected_filters("definition-regex", (), pattern)
-        assert len(selected) == 1
+    def test_definition_regex_yields_single_filter(self) -> None:
+        """DefinitionRegex.filters() yields a single callable."""
+        assert len(list(DefinitionRegex(re.compile("^test")).filters())) == 1
 
-    def test_logging_filter_accepts_extra_receiver_names(self, tmp_path: Path) -> None:
-        """The logging filter receives configured log receiver names."""
+    def test_named_logging_filter_accepts_extra_receiver_names(
+        self, tmp_path: Path
+    ) -> None:
+        """NamedFilter for logging with extra receiver names applies the filter."""
         source_path = tmp_path / "m.py"
         source_path.write_text('audit_log.info("x %s", val)\n')
         item = make_item(make_mutation(str(source_path), 1, start_col=15))
         db = FakeWorkDB([item])
 
-        selected = _build_selected_filters("logging", (), None, ("audit_log",))
-        selected[0](db)
+        filters = list(NamedFilter("logging", ("audit_log",)).filters())
+        filters[0](db)
 
         assert_skipped(db)
 
     def test_all_wraps_only_logging_for_extra_receiver_names(self) -> None:
-        """'all' passes configured receiver names only to the logging filter."""
-        selected = _build_selected_filters("all", (), None, ("audit_log",))
+        """AllFilters passes configured receiver names only to the logging filter."""
+        result = list(AllFilters((), None, ("audit_log",)).filters())
 
-        for filter_name, filter_func in zip(FILTERS, selected, strict=True):
+        for filter_name, filter_func in zip(FILTERS, result, strict=True):
             if filter_name == "logging":
                 assert filter_func is not FILTERS[filter_name]
             else:
