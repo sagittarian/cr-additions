@@ -83,6 +83,73 @@ class TestSwapInSuite:
         assert mutate(code) == expected
 
 
+class TestExcludesDefinitions:
+    """A pair is not swappable when either statement is a definition."""
+
+    def test_two_module_level_function_defs(self) -> None:
+        """Two adjacent module-level function defs are not swapped."""
+        assert mutate("def a():\n    pass\ndef b():\n    pass\n") is None
+
+    def test_two_async_function_defs(self) -> None:
+        """Two adjacent async function defs are not swapped."""
+        assert mutate("async def a():\n    pass\nasync def b():\n    pass\n") is None
+
+    def test_two_methods_in_class_body(self) -> None:
+        """Two adjacent methods in a class body are not swapped."""
+        code = (
+            "class C:\n    def a(self):\n        pass\n    def b(self):\n        pass\n"
+        )
+        assert mutate(code) is None
+
+    def test_two_class_defs(self) -> None:
+        """Two adjacent class defs are not swapped."""
+        assert mutate("class A:\n    pass\nclass B:\n    pass\n") is None
+
+    def test_decorated_def_and_plain_def(self) -> None:
+        """A decorated def adjacent to a plain def is not swapped."""
+        assert mutate("@deco\ndef a():\n    pass\ndef b():\n    pass\n") is None
+
+    def test_def_before_assignment(self) -> None:
+        """A def followed by an assignment is not swapped (def involved)."""
+        assert mutate("def a():\n    pass\nx = 1\n") is None
+
+    def test_assignment_before_def(self) -> None:
+        """An assignment followed by a def is not swapped (def involved)."""
+        assert mutate("x = 1\ndef a():\n    pass\n") is None
+
+
+class TestExcludesBareStrings:
+    """A pair is not swappable when either statement is a bare string."""
+
+    def test_bare_string_before_assignment(self) -> None:
+        """A bare string followed by an assignment is not swapped."""
+        assert mutate("'doc'\nx = 1\n") is None
+
+    def test_assignment_before_bare_string(self) -> None:
+        """An assignment followed by a bare string is not swapped."""
+        assert mutate("x = 1\n'doc'\n") is None
+
+    def test_bare_string_before_call(self) -> None:
+        """A bare string followed by a call is not swapped."""
+        assert mutate('"doc"\nfoo()\n') is None
+
+    def test_implicitly_concatenated_string_before_assignment(self) -> None:
+        """An implicitly-concatenated bare string before an assignment is skipped."""
+        assert mutate('"a" "b"\nx = 1\n') is None
+
+
+class TestExclusionsAmongSwappablePairs:
+    """Non-swappable statements between swappable ones are skipped."""
+
+    def test_only_genuinely_swappable_pair_is_offered(self) -> None:
+        """A def between/around assignments blocks its pairs; only y/z swap."""
+        code = "x = 1\ndef f():\n    pass\ny = 2\nz = 3\n"
+        # Pairs (x=1, def f) and (def f, y=2) are excluded because a def is
+        # involved; only (y=2, z=3) is swappable.
+        expected = "x = 1\ndef f():\n    pass\nz = 3\ny = 2\n"
+        assert mutate(code, occurrence=0) == expected
+
+
 class TestProviderRegistration:
     """SwapAdjacentStatements is accessible through the OperatorProvider."""
 

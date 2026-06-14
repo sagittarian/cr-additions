@@ -6,6 +6,11 @@ import parso.python.tree as pt
 import parso.tree as t
 from cosmic_ray.operators.operator import Example, Operator
 
+from cr_additions.operators._stmt_utils import is_plain_string
+
+_DEFINITION_TYPES = frozenset({"funcdef", "classdef", "async_funcdef", "decorated"})
+"""Statement node types whose reordering is never observable by tests."""
+
 
 def _get_stmts(node: t.BaseNode) -> list[t.BaseNode]:
     """Return non-separator children of a suite or file_input node."""
@@ -14,6 +19,43 @@ def _get_stmts(node: t.BaseNode) -> list[t.BaseNode]:
         for child in getattr(node, "children", [])
         if not isinstance(child, (pt.Newline, pt.EndMarker))
     ]
+
+
+def _is_definition(stmt: t.BaseNode) -> bool:
+    """
+    Return True if stmt is a function, class, or decorated definition.
+
+    Covers ``def``, ``class``, decorated definitions, and ``async def`` (which
+    parso wraps in an ``async_stmt`` around a ``funcdef``).  Reordering a
+    definition does not change observable behavior, so such pairs are skipped.
+    """
+    stmt_type = getattr(stmt, "type", None)
+    if stmt_type in _DEFINITION_TYPES:
+        return True
+    if stmt_type == "async_stmt":
+        return any(
+            getattr(child, "type", None) == "funcdef"
+            for child in getattr(stmt, "children", [])
+        )
+    return False
+
+
+def _is_string_statement(stmt: t.BaseNode) -> bool:
+    """Return True if stmt is a simple_stmt whose sole content is a bare string."""
+    if not (isinstance(stmt, pt.PythonNode) and stmt.type == "simple_stmt"):
+        return False
+    contents = [
+        child
+        for child in stmt.children
+        if not isinstance(child, pt.Newline)
+        and not (isinstance(child, pt.Operator) and child.value == ";")
+    ]
+    return len(contents) == 1 and is_plain_string(contents[0])
+
+
+def _is_swappable(stmt: t.BaseNode) -> bool:
+    """Return True if stmt may take part in a swap (not a definition or docstring)."""
+    return not _is_definition(stmt) and not _is_string_statement(stmt)
 
 
 def _collect_name_leaves(node: t.BaseNode, result: set[str]) -> None:
@@ -76,7 +118,9 @@ def _safe_pairs(stmts: list[t.BaseNode]) -> list[tuple[int, t.BaseNode, t.BaseNo
     return [
         (i, stmts[i], stmts[i + 1])
         for i in range(len(stmts) - 1)
-        if _is_safe_to_swap(stmts[i], stmts[i + 1])
+        if _is_swappable(stmts[i])
+        and _is_swappable(stmts[i + 1])
+        and _is_safe_to_swap(stmts[i], stmts[i + 1])
     ]
 
 
@@ -84,10 +128,17 @@ class SwapAdjacentStatements(Operator):  # type: ignore[misc]  # cosmic_ray is u
     """
     Swap two consecutive statements in a suite or module body.
 
-    One mutation position is yielded per adjacent pair of statements that passes
-    a cheap heuristic: the pair is skipped when the first statement assigns a
-    name that the second statement references, because that swap would almost
-    certainly raise ``NameError`` at runtime.
+    One mutation position is yielded per adjacent pair of statements that
+    survives all of the following filters:
+
+    - Neither statement is a definition (``def``, ``async def``, method,
+      ``class``, or decorated definition).  Reordering a definition does not
+      change observable behavior, so such pairs would produce equivalent
+      mutants.
+    - Neither statement is a bare string statement (typically a docstring).
+    - The first statement does not assign a name that the second statement
+      references.  Such a swap would almost certainly raise ``NameError`` at
+      runtime, so this cheap heuristic suppresses obvious name-error mutants.
 
     Indentation is preserved by transferring each statement's leading prefix to
     the other.
