@@ -90,10 +90,31 @@ def _atom_empty_equivalent(node: pt.PythonNode) -> str | None:
     return "[]"
 
 
+def _is_bare_string_statement(node: pt.String) -> bool:
+    """
+    Return True if a string literal is a standalone statement (a docstring).
+
+    A bare string sits directly inside a ``simple_stmt``, or inside a
+    ``strings`` concatenation node that is itself the statement.  Emptying such
+    strings is never observable by tests, so they are excluded.
+    """
+    parent = node.parent
+    if getattr(parent, "type", None) == "simple_stmt":
+        return True
+    return (
+        isinstance(parent, pt.PythonNode)
+        and parent.type == "strings"
+        and getattr(parent.parent, "type", None) == "simple_stmt"
+    )
+
+
 def _is_mutable_literal(node: t.BaseNode) -> bool:
     """Return True if node is a non-trivially-empty literal that can be zeroed."""
     if isinstance(node, pt.String):
-        return _string_empty_equivalent(node) is not None
+        return (
+            not _is_bare_string_statement(node)
+            and _string_empty_equivalent(node) is not None
+        )
     if isinstance(node, pt.Number):
         return _number_empty_equivalent(node) is not None
     return (

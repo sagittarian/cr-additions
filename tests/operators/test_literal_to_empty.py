@@ -47,12 +47,54 @@ class TestNoMutation:
         assert mutate("x = (a + b)\n") is None
 
 
+class TestBareStringStatementNotMutated:
+    """
+    A string that is a standalone statement (a docstring) is not mutated.
+
+    Bare string statements are almost always docstrings; emptying them is never
+    caught by tests, so the operator must skip them. The exclusion is
+    string-only: numbers and collections as bare statements are still mutated.
+    """
+
+    def test_module_level_docstring(self) -> None:
+        """A module-level docstring is not mutated."""
+        assert mutate('"a docstring"\n') is None
+
+    def test_single_quoted_bare_string(self) -> None:
+        """A single-quoted bare string statement is not mutated."""
+        assert mutate("'doc'\n") is None
+
+    def test_function_docstring(self) -> None:
+        """A docstring as the first statement of a function body is not mutated."""
+        assert mutate('def f():\n    "doc"\n    pass\n') is None
+
+    def test_implicitly_concatenated_bare_string(self) -> None:
+        """An implicitly-concatenated bare string statement is not mutated."""
+        assert mutate('"a" "b"\n') is None
+
+
+class TestBareNonStringStatementMutated:
+    """Bare non-string statements are not docstrings and are still mutated."""
+
+    def test_bare_number_statement(self) -> None:
+        """A number that is a bare statement is still mutated."""
+        assert mutate("42\n") == "0\n"
+
+    def test_bare_list_statement(self) -> None:
+        """A list that is a bare statement is still mutated."""
+        assert mutate("[1, 2]\n") == "[]\n"
+
+
 class TestStringMutation:
     """LiteralToEmpty replaces non-empty strings with empty strings."""
 
     def test_double_quoted_string(self) -> None:
         """A double-quoted string is replaced with an empty double-quoted string."""
         assert mutate('x = "hello"\n') == 'x = ""\n'
+
+    def test_string_call_argument(self) -> None:
+        """A string passed as a call argument is not a bare statement and is mutated."""
+        assert mutate('foo("bar")\n') == 'foo("")\n'
 
     def test_single_quoted_string(self) -> None:
         """A single-quoted string is replaced with an empty single-quoted string."""
