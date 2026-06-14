@@ -12,6 +12,7 @@ from cr_additions.filters.line_ranges import (
     _parse_source_line_range,
     _SourceLineRange,
     filter_line_ranges,
+    is_file_in_any_spec,
     is_in_line_range,
     parse_line_range_spec,
 )
@@ -260,6 +261,39 @@ class TestIsInLineRange:
         assert not is_in_line_range(Path("foo.py"), 5, specs)
 
 
+class TestIsFileInAnySpec:
+    """Tests for is_file_in_any_spec."""
+
+    def test_exactly_named_file(self) -> None:
+        """Return True when a spec names the module path exactly."""
+        specs = (line_range_spec("foo.py", "1-10"),)
+
+        assert is_file_in_any_spec(Path("foo.py"), specs)
+
+    def test_segment_suffix_match(self) -> None:
+        """Return True when a spec path is a segment suffix of the module path."""
+        specs = (line_range_spec("foo/bar.py", "1-10"),)
+
+        assert is_file_in_any_spec(Path("src/pkg/foo/bar.py"), specs)
+
+    def test_unnamed_file(self) -> None:
+        """Return False when no spec names the module path."""
+        specs = (line_range_spec("foo.py", "1-10"),)
+
+        assert not is_file_in_any_spec(Path("bar.py"), specs)
+
+    def test_empty_specs(self) -> None:
+        """Return False when there are no specs."""
+        assert not is_file_in_any_spec(Path("foo.py"), ())
+
+    def test_named_file_outside_all_ranges_still_matches(self) -> None:
+        """Match on file name alone; lines are ignored even when out of range."""
+        specs = (line_range_spec("foo.py", "1-10"),)
+
+        # The file is named even though a line like 999 lies outside every range.
+        assert is_file_in_any_spec(Path("foo.py"), specs)
+
+
 class TestFilterLineRanges:
     """Tests for filter_line_ranges."""
 
@@ -292,14 +326,41 @@ class TestFilterLineRanges:
 
         assert_work_item_kept(db)
 
-    def test_skips_items_in_unspecified_file(self) -> None:
-        """Skip items in files not covered by any spec."""
+    def test_keeps_items_in_unspecified_file(self) -> None:
+        """Keep items in files not named by any spec."""
         item = make_item(make_mutation("bar.py", 5))
         db = FakeWorkDB([item])
 
         filter_line_ranges(db, (line_range_spec("foo.py", "1-100"),))
 
+        assert_work_item_kept(db)
+
+    def test_keeps_mutation_in_unnamed_file_when_other_file_specced(self) -> None:
+        """Keep a mutation in file B when specs name only file A."""
+        item = make_item(make_mutation("b.py", 999))
+        db = FakeWorkDB([item])
+
+        filter_line_ranges(db, (line_range_spec("a.py", "1-10"),))
+
+        assert_work_item_kept(db)
+
+    def test_skips_mutation_in_named_file_outside_its_ranges(self) -> None:
+        """Skip a mutation in named file A when it is outside file A's ranges."""
+        item = make_item(make_mutation("a.py", 50))
+        db = FakeWorkDB([item])
+
+        filter_line_ranges(db, (line_range_spec("a.py", "1-10"),))
+
         assert_work_item_skipped(db)
+
+    def test_keeps_mutation_in_named_file_inside_its_range(self) -> None:
+        """Keep a mutation in named file A when it is inside file A's range."""
+        item = make_item(make_mutation("a.py", 5))
+        db = FakeWorkDB([item])
+
+        filter_line_ranges(db, (line_range_spec("a.py", "1-10"),))
+
+        assert_work_item_kept(db)
 
     def test_item_kept_when_any_mutation_in_range(self) -> None:
         """Keep an item when at least one mutation is inside a spec."""

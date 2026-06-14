@@ -20,9 +20,11 @@ from cr_additions.filters.line_ranges import (
     _normalize_module_path,
     _parse_source_line_range,
     _SourceLineRange,
+    filter_line_ranges,
     is_in_line_range,
     parse_line_range_spec,
 )
+from tests.filters.conftest import FakeWorkDB, make_item, make_mutation
 
 _MAX_LINE = 1_000_000
 """Upper bound for generated line numbers, large enough to vary widely."""
@@ -228,3 +230,36 @@ class TestIsInLineRangeProperties:
         assert is_in_line_range(path, line, specs) == any(
             spec.matches(path, line) for spec in specs
         )
+
+
+class TestFilterLineRangesProperties:
+    """Properties of filter_line_ranges."""
+
+    @given(
+        module_path=relative_module_paths(),
+        line=st.integers(min_value=1, max_value=_MAX_LINE),
+        specs_data=st.lists(
+            st.tuples(relative_module_paths(), source_line_ranges()), max_size=4
+        ),
+    )
+    def test_keeps_mutation_when_file_matches_no_spec(
+        self,
+        module_path: str,
+        line: int,
+        specs_data: list[tuple[str, tuple[int, int]]],
+    ) -> None:
+        """A mutation whose file matches no spec path is never skipped."""
+        path = Path(module_path)
+        specs = tuple(
+            LineRangeSpec(
+                module_path=spec_path,
+                ranges=(_SourceLineRange(start=pair[0], end=pair[1]),),
+            )
+            for spec_path, pair in specs_data
+            if not _module_path_matches(spec_path, path)
+        )
+        db = FakeWorkDB([make_item(make_mutation(module_path, line))])
+
+        filter_line_ranges(db, specs)
+
+        assert db.results == {}

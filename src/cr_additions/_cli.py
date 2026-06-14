@@ -134,8 +134,9 @@ def app() -> None:
     multiple=True,
     metavar="FILE:RANGES",
     help=(
-        "Restrict mutations to FILE at the comma-separated lines or inclusive "
-        "ranges given (e.g. 'src/foo.py:1-113,150'). Repeat for multiple files."
+        "Restrict mutations in FILE to the comma-separated lines or inclusive "
+        "ranges given (e.g. 'src/foo.py:1-113,150'). Repeat for multiple files. "
+        "Files without a --line-range are left untouched."
     ),
 )
 @click.option(

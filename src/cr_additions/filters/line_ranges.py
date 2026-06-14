@@ -34,9 +34,13 @@ class LineRangeSpec:
     ranges: tuple[_SourceLineRange, ...]
     """The set of line ranges that should be kept for this file."""
 
+    def matches_path(self, module_path: Path) -> bool:
+        """Return whether ``module_path`` is named by this spec (ignoring line)."""
+        return _module_path_matches(self.module_path, module_path)
+
     def matches(self, module_path: Path, line: int) -> bool:
         """Return whether ``module_path`` and ``line`` match this spec."""
-        return _module_path_matches(self.module_path, module_path) and any(
+        return self.matches_path(module_path) and any(
             line_range.contains(line) for line_range in self.ranges
         )
 
@@ -113,18 +117,24 @@ def is_in_line_range(
     return any(spec.matches(module_path, line) for spec in specs)
 
 
+def is_file_in_any_spec(module_path: Path, specs: tuple[LineRangeSpec, ...]) -> bool:
+    """Return whether any spec names this module path (ignoring line)."""
+    return any(spec.matches_path(module_path) for spec in specs)
+
+
 def filter_line_ranges(work_db: WorkDBLike, specs: tuple[LineRangeSpec, ...]) -> None:
     """
-    Skip mutations that fall outside every user-specified line range.
+    Skip mutations that fall outside the line ranges of files they name.
 
-    A mutation is kept only when at least one spec covers both its module
-    path and its start line. Mutations in files not mentioned by any spec
-    are also skipped.
+    For a file named by at least one spec, a mutation is kept only when some
+    spec covers both its module path and its start line. Mutations in files
+    not named by any spec are left untouched (never skipped by this filter).
     """
     apply_position_filter_without_pragma(
         work_db,
         lambda module_path, line, _column: (
-            not is_in_line_range(module_path, line, specs)
+            is_file_in_any_spec(module_path, specs)
+            and not is_in_line_range(module_path, line, specs)
         ),
         "Filtered by line range (outside include spec)",
     )
@@ -137,6 +147,7 @@ __all__ = [
     "_normalize_module_path",
     "_parse_source_line_range",
     "filter_line_ranges",
+    "is_file_in_any_spec",
     "is_in_line_range",
     "parse_line_range_spec",
 ]

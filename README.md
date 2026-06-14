@@ -51,3 +51,6 @@ or when comments are not practical.
 Both opt-out approaches apply uniformly across `_apply_mutation_filter`-based
 filters. They do not affect `line-ranges` and `definition-regex`, which are
 explicit user-selected scopes.
+
+`line-ranges` narrows only the files it names: a file with no `--line-range`
+spec is left untouched, even when other files are restricted.
