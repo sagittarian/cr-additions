@@ -107,18 +107,33 @@ class TestSemicolonSeparated:
         assert mutate("x = y; foo()\n", occurrence=0) == "x = y\n"
 
 
-class TestDocstringSkip:
-    """Docstring bare-string literals are skipped."""
+class TestStringLiteralSkip:
+    """Bare string-literal statements are skipped regardless of position."""
 
     def test_first_stmt_string_literal_in_suite_skipped(self) -> None:
         """A string-literal first stmt of a suite is not targeted as a call."""
         code = 'def foo():\n    "docstring"\n'
         assert mutate(code) is None
 
-    def test_non_first_string_literal_targeted(self) -> None:
-        """A string literal that is not in docstring position is targeted."""
+    def test_non_first_string_literal_skipped(self) -> None:
+        """A standalone string literal is skipped even outside docstring position."""
+        # The assignment is never a target and the string is now skipped, so
+        # there is no drop target at all.
         code = "x = 1\n'not a docstring'\n"
-        assert mutate(code, occurrence=0) == "x = 1\n"
+        assert mutate(code) is None
+
+    def test_string_in_function_body_skipped_but_calls_dropped(self) -> None:
+        """A bare string mid-body is never a target; surrounding calls still are."""
+        code = 'def foo():\n    bar()\n    "note"\n    baz()\n'
+        # Only the two calls are drop targets; the string is skipped entirely.
+        assert mutate(code, occurrence=0) == 'def foo():\n    "note"\n    baz()\n'
+        assert mutate(code, occurrence=1) == 'def foo():\n    bar()\n    "note"\n'
+        # No third occurrence exists because the string is never targeted.
+        assert mutate(code, occurrence=2) is None
+
+    def test_implicitly_concatenated_string_skipped(self) -> None:
+        """An implicitly-concatenated string statement is not a drop target."""
+        assert mutate('"a" "b"\n') is None
 
 
 class TestOccurrenceSelection:

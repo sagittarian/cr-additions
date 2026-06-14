@@ -8,6 +8,18 @@ import parso.tree as t
 from cosmic_ray.operators.operator import Example, Operator
 
 
+def is_plain_string(node: t.BaseNode) -> bool:
+    """
+    Return True if node is a bare string literal, including implicit concatenation.
+
+    A single literal is a ``String`` leaf; implicitly concatenated literals
+    (``"a" "b"``) form a ``strings`` node.
+    """
+    if isinstance(node, pt.String):
+        return True
+    return isinstance(node, pt.PythonNode) and node.type == "strings"
+
+
 def statement_count(node: pt.PythonNode) -> int:
     """
     Return the number of statement children in a simple_stmt node.
