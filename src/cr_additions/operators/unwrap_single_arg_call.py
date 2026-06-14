@@ -52,6 +52,17 @@ def _single_positional_arg(call_trailer: pt.PythonNode) -> t.BaseNode | None:
     return inner  # type: ignore[no-any-return]  # parso's typing is incomplete
 
 
+def _result_is_discarded(atom_expr: pt.PythonNode) -> bool:
+    """
+    Return True if the call's result is discarded (a bare expression statement).
+
+    A call standing alone on its own line sits directly inside a ``simple_stmt``;
+    its return value is not assigned, passed, or otherwise used, so unwrapping it
+    is not observable by tests (and overlaps with ``DropStatement``).
+    """
+    return getattr(atom_expr.parent, "type", None) == "simple_stmt"
+
+
 class UnwrapSingleArgCall(Operator):  # type: ignore[misc]  # cosmic_ray is untyped
     """
     Replace ``func(arg)`` with ``arg``.
@@ -60,9 +71,14 @@ class UnwrapSingleArgCall(Operator):  # type: ignore[misc]  # cosmic_ray is unty
     access (not a lambda or nested call) and the call trailer contains exactly
     one positional argument (no keyword args, no ``*``/``**`` unpacking).
 
+    Only calls whose result is used (assigned, passed, returned, used in a
+    condition, etc.) are targeted.  A call standing alone as a statement has its
+    result discarded, so unwrapping it is not observable by tests — those are
+    skipped.
+
     The mutation surfaces tests that do not observe the semantics of the wrapper
-    — e.g. tests that pass ``int(x)`` but do not check that ``x`` is actually
-    an integer.
+    — e.g. tests that assign ``escape_html(x)`` but do not check that the result
+    is actually escaped.
     """
 
     def mutation_positions(
@@ -70,6 +86,8 @@ class UnwrapSingleArgCall(Operator):  # type: ignore[misc]  # cosmic_ray is unty
     ) -> Iterator[tuple[tuple[int, int], tuple[int, int]]]:
         """Yield one position per unwrappable single-argument call."""
         if not (isinstance(node, pt.PythonNode) and node.type == "atom_expr"):
+            return
+        if _result_is_discarded(node):
             return
         if not _callee_is_name_or_attr(node):
             return
@@ -105,6 +123,9 @@ class UnwrapSingleArgCall(Operator):  # type: ignore[misc]  # cosmic_ray is unty
     def examples(cls) -> tuple[Example, ...]:
         """Return example mutations for documentation and testing."""
         return (
-            Example("foo(a)\n", "a\n"),
-            Example("int(x)\n", "x\n"),
+            Example(
+                "output_str = escape_html(unescaped_str)\n",
+                "output_str = unescaped_str\n",
+            ),
+            Example("print(int(x))\n", "print(x)\n"),
         )
