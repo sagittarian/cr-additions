@@ -27,16 +27,20 @@ cr-add-filter = "cr_additions._cli:filter_"
 cr-additions = "cr_additions.operators.provider:OperatorProvider"
 
 [dependency-groups]
-dev = [
-    "bandit>=1.8.6",
-    "coverage>=7.10.7",
+test = [
     "hypothesis>=6",
-    "mypy>=1.19.1",
-    "pre-commit>=4.3.0",
     "pytest>=8.4.2",
     "pytest-cov>=6",
     "pytest-mock>=3",
+]
+dev = [
+    { include-group = "test" },
+    "bandit>=1.8.6",
+    "coverage>=7.10.7",
+    "mypy>=1.19.1",
+    "pre-commit>=4.3.0",
     "ruff>=0.15.13",
+    "tox>=4.30",
     "xenon>=0.9.3",
 ]
 
